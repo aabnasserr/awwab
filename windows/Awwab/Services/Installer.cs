@@ -86,8 +86,9 @@ public static class Installer
         try { File.Delete(StartMenuShortcut); } catch (Exception) { }
         try { Directory.Delete(Core.Settings.Folder, recursive: true); } catch (Exception) { }
 
-        // This exe may be the installed one, so the folder goes once it has exited.
-        Process.Start(new ProcessStartInfo("cmd.exe", $"/c timeout /t 2 /nobreak >nul & rmdir /s /q \"{InstallDir}\"")
+        // This exe may be the installed one, so the folder goes once it has exited
+        // (ping waits; `timeout` refuses to run without a console).
+        Process.Start(new ProcessStartInfo("cmd.exe", $"/c ping -n 4 127.0.0.1 >nul & rmdir /s /q \"{InstallDir}\"")
         {
             CreateNoWindow = true,
             UseShellExecute = false,

@@ -14,33 +14,35 @@ permissions:
 jobs:
   mac:
     runs-on: macos-15
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: ./build_app.sh --dmg
       - run: lipo -info build/Awwab.app/Contents/MacOS/Awwab && codesign --verify --deep --strict build/Awwab.app
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: mac
           path: build/Awwab-mac.dmg
 
   windows:
     runs-on: windows-latest
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 10.0.x
       - run: dotnet publish windows/Awwab -c Release -o publish
       - name: Install it, let it run, remove it
         shell: pwsh
         run: ./windows/try.ps1 -Exe publish/Awwab.exe -Shots shots
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: windows-shots
           path: shots
       - run: Move-Item publish/Awwab.exe Awwab-windows.exe
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: windows
           path: Awwab-windows.exe
@@ -50,8 +52,8 @@ jobs:
     needs: [mac, windows]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with:
           path: files
           pattern: '{mac,windows}'

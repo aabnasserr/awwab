@@ -15,6 +15,11 @@ function Save-Screen($name) {
     $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
     $bmp.Save("$Shots/$name.png")
 }
+# Start-Process -Wait would also wait for the installed copy, which stays open.
+function Run-ToEnd($file, $arguments) {
+    $p = [System.Diagnostics.Process]::Start($file, $arguments)
+    if (-not $p.WaitForExit(60000)) { throw "FAILED: $file $arguments did not finish" }
+}
 function Assert($what, $ok) { if ($ok) { Write-Host "ok   $what" } else { throw "FAILED: $what" } }
 
 foreach ($state in 'peek', 'adhan', 'iqama', 'adhkar', 'panel-morning', 'panel-evening', 'settings-0', 'settings-1', 'settings-2', 'settings-3') {
@@ -35,7 +40,7 @@ New-Item -ItemType Directory -Force $old, "$env:APPDATA\Salah" | Out-Null
 Set-Content "$old\Salah.exe" 'old'
 Set-Content "$env:APPDATA\Salah\settings.json" '{"HijriOffset":1,"AutoLocation":false}'
 
-Start-Process $Exe -Wait
+Run-ToEnd $Exe ''
 Start-Sleep 8
 Assert 'the installed copy is running' (Get-Process Awwab -ErrorAction SilentlyContinue | Where-Object Path -eq "$dir\Awwab.exe")
 Assert 'it starts with Windows' ((Get-ItemProperty $run).Awwab -like "*$dir\Awwab.exe*")
@@ -51,6 +56,6 @@ if ((Test-Path "$audio\khoja.mp3") -and (Test-Path "$audio\iqama.mp3")) { Write-
 else { Write-Host '::warning::The recordings did not arrive within two minutes' }
 Assert 'it is still running' (Get-Process Awwab -ErrorAction SilentlyContinue)
 
-Start-Process "$dir\Awwab.exe" '--uninstall --quiet' -Wait
+Run-ToEnd "$dir\Awwab.exe" '--uninstall --quiet'
 Start-Sleep 5
 Assert 'uninstalling removed it' (-not (Test-Path "$dir\Awwab.exe") -and -not (Test-Path $apps) -and -not (Get-ItemProperty $run).Awwab)

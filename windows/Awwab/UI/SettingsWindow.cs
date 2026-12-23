@@ -209,7 +209,8 @@ public sealed class SettingsWindow : Window
     private static FrameworkElement MuezzinRow(string name, string detail, bool selected, Button action, Action choose)
     {
         var texts = new StackPanel { Children = { Text(name), new TextBlock { Text = detail, FontSize = 12, Opacity = 0.65 } } };
-        var radio = new RadioButton { Content = texts, IsChecked = selected, VerticalContentAlignment = VerticalAlignment.Center, Focusable = true };
+        var radio = new RadioButton { Content = texts, IsChecked = selected, VerticalContentAlignment = VerticalAlignment.Center,
+            HorizontalAlignment = HorizontalAlignment.Left, Focusable = true };
         AutomationProperties.SetName(radio, name);
         radio.Click += (_, _) => choose();
         DockPanel.SetDock(action, Dock.Right);

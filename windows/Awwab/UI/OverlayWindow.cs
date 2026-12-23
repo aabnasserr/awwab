@@ -171,7 +171,7 @@ public sealed class OverlayWindow : Window
                     caption: ArabicText.DayLine(st.Adhan, s.HijriOffset),
                     title: $"أذان {st.Prayer.Arabic(st.Adhan)}",
                     detail: $"الإقامة {ArabicText.Time(st.Iqama)} · بعد {ArabicText.Duration(minutes)}",
-                    leading: Ring((now - st.Adhan).TotalSeconds / total, ""),
+                    leading: Ring((now - st.Adhan).TotalSeconds / total, PrayerGlyph(st.Prayer)),
                     trailing: Clock(st.Adhan)));
                 card.Cursor = Cursors.Hand;
                 card.ToolTip = "اضغط لإيقاف الأذان";
