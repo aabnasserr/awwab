@@ -2,21 +2,24 @@
 # Builds build/Awwab.app; Command Line Tools are enough (no Xcode needed).
 #   ./build_app.sh              for this Mac
 #   ./build_app.sh --install    and puts it in /Applications
-#   ./build_app.sh --dmg        Apple Silicon + Intel, packed as build/Awwab-mac.dmg (needs Xcode)
+#   ./build_app.sh --dmg        Apple Silicon + Intel, packed as build/Awwab-mac.dmg
 set -euo pipefail
 cd "$(dirname "$0")"
 
 VERSION=3.0.0
-ARCHS=()
-[[ "${1:-}" == --dmg ]] && ARCHS=(--arch arm64 --arch x86_64)
+if [[ "${1:-}" == --dmg ]]; then TARGETS=(arm64-apple-macosx14.0 x86_64-apple-macosx14.0)
+else TARGETS=("$(uname -m)-apple-macosx14.0"); fi
 
-swift build -c release --product Awwab ${ARCHS[@]+"${ARCHS[@]}"}
-BIN=$(swift build -c release --product Awwab ${ARCHS[@]+"${ARCHS[@]}"} --show-bin-path)
+BINS=()
+for target in "${TARGETS[@]}"; do
+    swift build -c release --product Awwab --triple "$target"
+    BINS+=("$(swift build -c release --product Awwab --triple "$target" --show-bin-path)/Awwab")
+done
 
 APP=build/Awwab.app
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-cp "$BIN/Awwab" "$APP/Contents/MacOS/Awwab"
+lipo -create "${BINS[@]}" -output "$APP/Contents/MacOS/Awwab"
 cp data/adhkar.json data/muezzins.json data/places.json assets/Awwab.icns "$APP/Contents/Resources/"
 
 cat > "$APP/Contents/Info.plist" <<PLIST
