@@ -1,0 +1,11 @@
+.DS_Store
+.build/
+build/
+bin/
+obj/
+windows/publish/
+# Recordings are downloaded by the app, never committed.
+*.mp3
+# Early design drafts, kept locally.
+design/
+.claude/
