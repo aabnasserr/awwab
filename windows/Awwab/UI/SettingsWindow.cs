@@ -176,7 +176,12 @@ public sealed class SettingsWindow : Window
 
         root.Children.Add(Header("التشغيل"));
         root.Children.Add(Check("الأذان كامل (من غير ما يقف بعد الشهادتين)", _s.FullAdhan, v => _s.FullAdhan = v));
-        root.Children.Add(Check("على سماعات الجهاز دايمًا (حتى لو الهيدفون متوصّل)", _s.Speakers, v => _s.Speakers = v));
+        var devices = AudioService.OutputDevices();
+        string current = AudioService.DefaultDeviceName();
+        var names = devices.Select(d => d.Name).Prepend(current == "" ? "اللي الويندوز شغال عليه" : $"اللي الويندوز شغال عليه ({current})").ToArray();
+        int chosen = Math.Max(0, devices.FindIndex(d => d.Id == _s.OutputDevice) + 1);
+        root.Children.Add(Choice("الصوت يطلع من", names, chosen, i => { _s.OutputDevice = i == 0 ? "" : devices[i - 1].Id; Apply(); }));
+        root.Children.Add(Row(SmallButton("جرّب الصوت", () => _audio.PlayChime(_s))));
         root.Children.Add(Check("وقّف أي حاجة شغالة وقت الأذان والإقامة", _s.PauseOtherMedia, v => _s.PauseOtherMedia = v));
         var volume = new Slider { Minimum = 0.1, Maximum = 1, Value = _s.Volume, VerticalAlignment = VerticalAlignment.Center };
         volume.ValueChanged += (_, _) => _s.Volume = volume.Value;
@@ -184,6 +189,12 @@ public sealed class SettingsWindow : Window
         var before = new[] { 0, 5, 10, 15, 20 };
         root.Children.Add(Choice("تنبيه صامت قبل الأذان", before.Select(m => m == 0 ? "من غير" : ArabicText.Duration(m)).ToArray(),
             Math.Max(0, Array.IndexOf(before, _s.MinutesBeforeAdhan)), i => { _s.MinutesBeforeAdhan = before[i]; Apply(); }));
+
+        root.Children.Add(Header("لو لسه ما صلّيتش"));
+        var remind = new[] { 0, 5, 8, 10, 15, 20 };
+        root.Children.Add(Choice("فكّرني قبل ما الوقت يخلص بـ", remind.Select(m => m == 0 ? "من غير تذكير" : ArabicText.Duration(m)).ToArray(),
+            Math.Max(0, Array.IndexOf(remind, _s.ReminderMinutes)), i => { _s.ReminderMinutes = remind[i]; Apply(); }));
+        root.Children.Add(Note("قبل الأذان اللي بعده (والفجر قبل الشروق)، لو الصلاة لسه مش متعلّم عليها إنك صلّيتها. علّم عليها من التذكير نفسه، أو من مواعيد اليوم فوق، أو من أيقونة أوّاب جنب الساعة."));
         return root;
     }
 

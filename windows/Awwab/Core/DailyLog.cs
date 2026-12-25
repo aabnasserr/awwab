@@ -15,6 +15,8 @@ public sealed class DailyLog
         /// "Morning/75" → how many times it was said.
         public Dictionary<string, int> Said { get; set; } = new();
         public HashSet<string> Prayed { get; set; } = new();
+        /// Yesterday's prayers, so last night's Isha still counts before Fajr.
+        public HashSet<string> YesterdayPrayed { get; set; } = new();
     }
 
     private readonly string? _path;
@@ -38,7 +40,11 @@ public sealed class DailyLog
     {
         get
         {
-            if (_day.Date != Stamp) _day = new Day { Date = Stamp };
+            if (_day.Date != Stamp)
+            {
+                string yesterday = DateTime.Now.AddDays(-1).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+                _day = new Day { Date = Stamp, YesterdayPrayed = _day.Date == yesterday ? _day.Prayed : new() };
+            }
             return _day;
         }
     }
@@ -72,6 +78,18 @@ public sealed class DailyLog
 
     public bool Prayed(Prayer p) => Today.Prayed.Contains(p.ToString());
     public int PrayedCount => Today.Prayed.Count;
+
+    /// The prayer whose adhan was at `adhan`, today's or yesterday's.
+    public bool Prayed(Prayer p, DateTime adhan) => Set(adhan)?.Contains(p.ToString()) ?? false;
+
+    public void MarkPrayed(Prayer p, DateTime adhan)
+    {
+        if (Set(adhan) is not { } set || !set.Add(p.ToString())) return;
+        Save();
+    }
+
+    private HashSet<string>? Set(DateTime adhan) =>
+        adhan.Date == DateTime.Today ? Today.Prayed : adhan.Date == DateTime.Today.AddDays(-1) ? Today.YesterdayPrayed : null;
 
     public void TogglePrayed(Prayer p)
     {

@@ -46,12 +46,20 @@ public sealed class AppController
         _overlay.AdhkarRequested += OpenAdhkar;
         _overlay.DismissRequested += Dismiss;
         _overlay.AdhanClicked += StopSound;
+        _overlay.PrayedRequested += (prayer, adhan) =>
+        {
+            _log.MarkPrayed(prayer, adhan);
+            if (_overlay.State?.Kind == OverlayKind.Reminder) { _audio.Stop(); Dismiss(); }
+            UpdateTray(force: true);
+        };
         _hideTimer.Tick += (_, _) => { _hideTimer.Stop(); Dismiss(); };
     }
 
     public void Start()
     {
         SetUpTray();
+        // Keeps the "start with Windows" entry right even if something removed it.
+        if (Installer.IsInstalledCopy && _settings.StartWithWindows) Installer.SetStartWithWindows(true);
         _hotKey = new HotKey(ToggleAdhkar);
         _eventTimer.Tick += (_, _) => CheckEvents();
         _eventTimer.Start();
@@ -79,6 +87,9 @@ public sealed class AppController
     }
 
     // MARK: - Schedule
+
+    /// Launching the app again while it runs (Start menu, desktop) shows the panel.
+    public void ShowFromOutside() => ShowPeek(seconds: 8);
 
     private void Reschedule()
     {
@@ -125,8 +136,19 @@ public sealed class AppController
             case EventKind.AfterPrayerAdhkar:
                 // Each prayer gets its own count, unless the adhkar are open right now.
                 if (_adhkarWindow == null) _log.Restart(AdhkarSet.AfterPrayer);
-                Show(new OverlayState(OverlayKind.Adhkar, Adhkar: AdhkarSet.AfterPrayer), 60);
+                Show(new OverlayState(OverlayKind.Adhkar, e.Prayer, times.Of(e.Prayer), Adhkar: AdhkarSet.AfterPrayer), 60);
                 break;
+            case EventKind.PrayerReminder:
+            {
+                var (adhan, deadline, ends) = _schedule.ReminderTarget(e);
+                if (_log.Prayed(e.Prayer, adhan)) break;
+                // Nothing louder than the adhan or the iqama gets interrupted.
+                if (_overlay.State?.Kind is OverlayKind.Adhan or OverlayKind.Iqama) break;
+                Show(new OverlayState(OverlayKind.Reminder, e.Prayer, adhan, Until: deadline, Ends: ends),
+                    Math.Max(30, (deadline - DateTime.Now).TotalSeconds));
+                _audio.PlayChime(_settings);
+                break;
+            }
             case EventKind.MorningAdhkar:
                 Show(new OverlayState(OverlayKind.Adhkar, Adhkar: AdhkarSet.Morning), 60);
                 break;
@@ -261,7 +283,7 @@ public sealed class AppController
         UpdateTray();
     }
 
-    private void UpdateTray()
+    private void UpdateTray(bool force = false)
     {
         var now = DateTime.Now;
         var t = _schedule.Calculator.Times(now);
@@ -270,7 +292,9 @@ public sealed class AppController
         _tray.Text = tip.Length > 63 ? tip[..63] : tip;
 
         // Rebuild the menu only when its contents change, so an open menu isn't yanked away.
-        var key = $"{now.Date:d}|{tip}|{_settings.CityName}|{_settings.HijriOffset}|{t}";
+        var due = PrayerNames.All.Where(p => t.Of(p) <= now).ToList();
+        var key = $"{now.Date:d}|{tip}|{_settings.CityName}|{_settings.HijriOffset}|{t}|{string.Join(",", due.Select(p => _log.Prayed(p)))}";
+        if (force) _trayKey = "";
         if (key == _trayKey && _tray.ContextMenuStrip != null) return;
         _trayKey = key;
 
@@ -286,11 +310,32 @@ public sealed class AppController
         var adhkar = new Forms.ToolStripMenuItem("الأذكار");
         foreach (var set in Adhkar.AllSets) adhkar.DropDownItems.Add(set.Title(), null, (_, _) => OpenAdhkar(set));
         menu.Items.Add(adhkar);
+        if (due.Count > 0)
+        {
+            var prayed = new Forms.ToolStripMenuItem($"صلّيت ({ArabicText.Digits(due.Count(p => _log.Prayed(p)))} من {ArabicText.Digits(due.Count)})");
+            foreach (var p in due)
+            {
+                var item = new Forms.ToolStripMenuItem(p.Arabic(now)) { Checked = _log.Prayed(p), CheckOnClick = false };
+                item.Click += (_, _) => { _log.TogglePrayed(p); UpdateTray(force: true); };
+                prayed.DropDownItems.Add(item);
+            }
+            menu.Items.Add(prayed);
+        }
 
         var test = new Forms.ToolStripMenuItem("تجربة");
         var prayer = next?.Prayer ?? Prayer.Dhuhr;
         test.DropDownItems.Add("الأذان", null, (_, _) => Fire(new SalahEvent(EventKind.Adhan, prayer, DateTime.Now)));
         test.DropDownItems.Add("الإقامة", null, (_, _) => Fire(new SalahEvent(EventKind.Iqama, prayer, DateTime.Now)));
+        test.DropDownItems.Add("تذكير «لسه ما صلّيتش»", null, (_, _) =>
+        {
+            var today = _schedule.Calculator.Times(DateTime.Now);
+            var last = PrayerNames.All.LastOrDefault(p => today.Of(p) <= DateTime.Now, Prayer.Isha);
+            var at = DateTime.Now;
+            var e = new SalahEvent(EventKind.PrayerReminder, last, at);
+            var (adhan, _, ends) = _schedule.ReminderTarget(e);
+            Show(new OverlayState(OverlayKind.Reminder, last, adhan, Until: at.AddMinutes(Math.Max(1, _settings.ReminderMinutes)), Ends: ends), 40);
+            _audio.PlayChime(_settings);
+        });
         test.DropDownItems.Add("أذكار بعد الصلاة", null, (_, _) => Fire(new SalahEvent(EventKind.AfterPrayerAdhkar, prayer, DateTime.Now)));
         test.DropDownItems.Add("أذكار الصباح", null, (_, _) => Fire(new SalahEvent(EventKind.MorningAdhkar, Prayer.Fajr, DateTime.Now)));
         test.DropDownItems.Add("أذكار المساء", null, (_, _) => Fire(new SalahEvent(EventKind.EveningAdhkar, Prayer.Maghrib, DateTime.Now)));
@@ -331,6 +376,8 @@ public sealed class AppController
                 "adhan" => new OverlayState(OverlayKind.Adhan, prayer, adhan, iqama),
                 "iqama" => new OverlayState(OverlayKind.Iqama, prayer, DateTime.Now.AddMinutes(-7), DateTime.Now.AddSeconds(178)),
                 "adhkar" => new OverlayState(OverlayKind.Adhkar, Adhkar: AdhkarSet.Evening),
+                "reminder" => new OverlayState(OverlayKind.Reminder, Prayer.Dhuhr, DateTime.Today.AddHours(12),
+                                               Until: DateTime.Now.AddMinutes(8), Ends: "أذان العصر"),
                 _ => new OverlayState(OverlayKind.Peek),
             });
     }

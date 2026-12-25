@@ -44,7 +44,7 @@ Run-ToEnd $Exe ''
 Start-Sleep 8
 Assert 'the installed copy is running' (Get-Process Awwab -ErrorAction SilentlyContinue | Where-Object Path -eq "$dir\Awwab.exe")
 Assert 'it starts with Windows' ((Get-ItemProperty $run).Awwab -like "*$dir\Awwab.exe*")
-Assert 'it is listed in Installed apps' ((Get-ItemProperty $apps).DisplayVersion -eq '3.0.0')
+Assert 'it is listed in Installed apps' ((Get-ItemProperty $apps).DisplayVersion -eq '3.1.0')
 Assert 'the old copy is gone' (-not (Test-Path $old))
 Assert 'the old settings came along' ((Get-Content "$env:APPDATA\Awwab\settings.json" | ConvertFrom-Json).HijriOffset -eq 1)
 Save-Screen 'installed'

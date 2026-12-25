@@ -30,8 +30,9 @@ public sealed class Settings
     /// Phrases from the first takbir through the second "أشهد أن محمدًا رسول الله" (6 of 12).
     public int ShahadaPhrases { get; set; } = 6;
     public double Volume { get; set; } = 0.9;
-    /// Adhan and iqama come out of the PC's speakers, not headphones.
-    public bool Speakers { get; set; } = true;
+    /// The output the adhan plays on: a Windows audio endpoint id, or "" for whatever Windows uses
+    /// right now (the one the user actually hears).
+    public string OutputDevice { get; set; } = "";
     public bool PauseOtherMedia { get; set; } = true;
     /// "system", "light" or "dark".
     public string Theme { get; set; } = "system";
@@ -39,6 +40,9 @@ public sealed class Settings
 
     /// A silent heads-up this long before each adhan; 0 turns it off.
     public int MinutesBeforeAdhan { get; set; }
+    /// A reminder this long before a prayer's time runs out (the next adhan, or sunrise for Fajr)
+    /// while it is not marked as prayed; 0 turns it off.
+    public int ReminderMinutes { get; set; } = 8;
     /// Leaves out the adhkar whose chain scholars disagree about.
     public bool HideDisputed { get; set; }
     public double AdhkarTextSize { get; set; } = 19;

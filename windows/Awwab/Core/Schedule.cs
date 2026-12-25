@@ -4,7 +4,7 @@ using System.Linq;
 
 namespace Awwab.Core;
 
-public enum EventKind { BeforeAdhan, Adhan, Iqama, AfterPrayerAdhkar, MorningAdhkar, EveningAdhkar }
+public enum EventKind { BeforeAdhan, Adhan, Iqama, AfterPrayerAdhkar, MorningAdhkar, EveningAdhkar, PrayerReminder }
 
 public sealed record SalahEvent(EventKind Kind, Prayer Prayer, DateTime Date);
 
@@ -45,6 +45,17 @@ public sealed class Schedule
             list.Add(new SalahEvent(EventKind.Iqama, p, alert < iqama ? alert : iqama));
             list.Add(new SalahEvent(EventKind.AfterPrayerAdhkar, p, adhan.AddMinutes(AdhkarDelay)));
         }
+        if (_settings.ReminderMinutes > 0)
+        {
+            // Before each prayer's time runs out: Fajr at sunrise, Isha at the next Fajr (so this
+            // day's Fajr carries the reminder for last night's Isha), the others at the next adhan.
+            int m = _settings.ReminderMinutes;
+            list.Add(new SalahEvent(EventKind.PrayerReminder, Prayer.Isha, t.Fajr.AddMinutes(-m)));
+            list.Add(new SalahEvent(EventKind.PrayerReminder, Prayer.Fajr, t.Sunrise.AddMinutes(-m)));
+            list.Add(new SalahEvent(EventKind.PrayerReminder, Prayer.Dhuhr, t.Asr.AddMinutes(-m)));
+            list.Add(new SalahEvent(EventKind.PrayerReminder, Prayer.Asr, t.Maghrib.AddMinutes(-m)));
+            list.Add(new SalahEvent(EventKind.PrayerReminder, Prayer.Maghrib, t.Isha.AddMinutes(-m)));
+        }
         list.Add(new SalahEvent(EventKind.MorningAdhkar, Prayer.Fajr, t.Fajr.AddMinutes(MorningAfterFajr)));
         list.Add(new SalahEvent(EventKind.EveningAdhkar, Prayer.Maghrib, t.Maghrib.AddMinutes(EveningAfterMaghrib)));
         return list.OrderBy(e => e.Date);
@@ -83,6 +94,22 @@ public sealed class Schedule
             if (adhan <= now && now < iqama) return (p, adhan, iqama);
         }
         return null;
+    }
+
+    /// What a reminder is about: the adhan of the prayer it nags about, and when that prayer's time
+    /// ends and what ends it ("الشروق" or the next prayer's name).
+    public (DateTime Adhan, DateTime Deadline, string Ends) ReminderTarget(SalahEvent e)
+    {
+        var today = Calculator.Times(e.Date);
+        var adhan = today.Of(e.Prayer) <= e.Date ? today.Of(e.Prayer) : Calculator.Times(e.Date.AddDays(-1)).Of(e.Prayer);
+        var deadline = e.Date.AddMinutes(_settings.ReminderMinutes);
+        string ends = e.Prayer switch
+        {
+            Prayer.Fajr => "الشروق",
+            Prayer.Isha => "أذان الفجر",
+            _ => "أذان " + PrayerNames.All[Array.IndexOf(PrayerNames.All, e.Prayer) + 1].Arabic(deadline),
+        };
+        return (adhan, deadline, ends);
     }
 
     private static DateTime Max(DateTime a, DateTime b) => a > b ? a : b;

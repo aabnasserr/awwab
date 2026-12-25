@@ -26,6 +26,9 @@ public static class Installer
     private static string StartMenuShortcut =>
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), AppName + ".lnk");
 
+    private static string DesktopShortcut =>
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), AppName + ".lnk");
+
     private static string CurrentExe => Environment.ProcessPath ?? "";
 
     public static bool IsInstalledCopy =>
@@ -41,6 +44,7 @@ public static class Installer
             ReplaceOldName();
             File.Copy(CurrentExe, InstalledExe, overwrite: true);
             CreateShortcut(StartMenuShortcut, InstalledExe);
+            CreateShortcut(DesktopShortcut, InstalledExe);
             SetStartWithWindows(true);
 
             using var key = Registry.CurrentUser.CreateSubKey(UninstallKey);
@@ -84,6 +88,7 @@ public static class Installer
         SetStartWithWindows(false);
         try { Registry.CurrentUser.DeleteSubKeyTree(UninstallKey, throwOnMissingSubKey: false); } catch (Exception) { }
         try { File.Delete(StartMenuShortcut); } catch (Exception) { }
+        try { File.Delete(DesktopShortcut); } catch (Exception) { }
         try { Directory.Delete(Core.Settings.Folder, recursive: true); } catch (Exception) { }
 
         // This exe may be the installed one, so the folder goes once it has exited
@@ -135,12 +140,17 @@ public static class Installer
             var shellType = Type.GetTypeFromProgID("WScript.Shell");
             if (shellType == null) return;
             dynamic shell = Activator.CreateInstance(shellType)!;
-            dynamic link = shell.CreateShortcut(path);
+            // WScript.Shell can only save under an ANSI name, and "أوّاب.lnk" isn't one on most PCs:
+            // save under a plain name, then move it into place.
+            var temp = Path.Combine(Path.GetTempPath(), $"awwab-{Guid.NewGuid():N}.lnk");
+            dynamic link = shell.CreateShortcut(temp);
             link.TargetPath = target;
             link.WorkingDirectory = Path.GetDirectoryName(target);
             link.IconLocation = target + ",0";
-            link.Description = "مواقيت الصلاة والأذان";
+            link.Description = "Awwab - prayer times and adhan";
             link.Save();
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            File.Move(temp, path, overwrite: true);
         }
         catch (Exception) { }
     }

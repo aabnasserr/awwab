@@ -37,11 +37,26 @@ public static class Program
         }
 
         using var mutex = new Mutex(true, "Awwab.SingleInstance", out bool first);
-        if (!first) return 0;
+        using var showSignal = new EventWaitHandle(false, EventResetMode.AutoReset, "Awwab.ShowPanel");
+        if (!first)
+        {
+            // Already running (it starts with Windows): opening it again just shows the panel.
+            if (!args.Contains("--background")) showSignal.Set();
+            return 0;
+        }
 
         var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
         var controller = new AppController(justInstalled: args.Contains("--installed"));
-        app.Startup += (_, _) => controller.Start();
+        app.Startup += (_, _) =>
+        {
+            controller.Start();
+            var listener = new Thread(() =>
+            {
+                while (showSignal.WaitOne())
+                    app.Dispatcher.BeginInvoke(controller.ShowFromOutside);
+            }) { IsBackground = true };
+            listener.Start();
+        };
         return app.Run();
     }
 }
