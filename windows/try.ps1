@@ -1,4 +1,4 @@
-# Tries the built exe on this machine: takes a picture of every window, then installs it, checks what the
+﻿# Tries the built exe on this machine: takes a picture of every window, then installs it, checks what the
 # installation left, and removes it. Meant for GitHub's Windows machines.
 param([Parameter(Mandatory)] [string] $Exe, [Parameter(Mandatory)] [string] $Shots)
 $ErrorActionPreference = 'Stop'
@@ -22,7 +22,7 @@ function Run-ToEnd($file, $arguments) {
 }
 function Assert($what, $ok) { if ($ok) { Write-Host "ok   $what" } else { throw "FAILED: $what" } }
 
-foreach ($state in 'peek', 'adhan', 'iqama', 'adhkar', 'panel-morning', 'panel-evening', 'settings-0', 'settings-1', 'settings-2', 'settings-3') {
+foreach ($state in 'peek', 'adhan', 'iqama', 'reminder', 'adhkar', 'panel-morning', 'panel-evening', 'settings-0', 'settings-1', 'settings-2', 'settings-3') {
     $p = Start-Process $Exe "--demo $state" -PassThru
     Start-Sleep 6
     Assert "$state is showing" (-not $p.HasExited)
@@ -45,9 +45,18 @@ Start-Sleep 8
 Assert 'the installed copy is running' (Get-Process Awwab -ErrorAction SilentlyContinue | Where-Object Path -eq "$dir\Awwab.exe")
 Assert 'it starts with Windows' ((Get-ItemProperty $run).Awwab -like "*$dir\Awwab.exe*")
 Assert 'it is listed in Installed apps' ((Get-ItemProperty $apps).DisplayVersion -eq '3.1.0')
+foreach ($place in 'Programs', 'DesktopDirectory') {
+    Assert "it has a shortcut in $place" (Test-Path "$([Environment]::GetFolderPath($place))\أوّاب.lnk")
+}
 Assert 'the old copy is gone' (-not (Test-Path $old))
 Assert 'the old settings came along' ((Get-Content "$env:APPDATA\Awwab\settings.json" | ConvertFrom-Json).HijriOffset -eq 1)
 Save-Screen 'installed'
+
+# Opening it again shows the panel of the copy that is already running.
+Start-Process "$dir\Awwab.exe"
+Start-Sleep 3
+Assert 'only one copy is running' (@(Get-Process Awwab).Count -eq 1)
+Save-Screen 'opened-again'
 
 # The first run downloads the adhan and the iqama. archive.org can be slow or down, so this only warns.
 $audio = "$env:APPDATA\Awwab\adhan"
