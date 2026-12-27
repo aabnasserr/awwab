@@ -115,6 +115,8 @@ public sealed class AppController
         switch (e.Kind)
         {
             case EventKind.BeforeAdhan:
+                // The reminder already counts down to this adhan.
+                if (_overlay.State?.Kind == OverlayKind.Reminder) break;
                 Show(new OverlayState(OverlayKind.Upcoming, e.Prayer, times.Of(e.Prayer)), 30);
                 break;
             case EventKind.Adhan:

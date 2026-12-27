@@ -18,11 +18,10 @@ struct AdhkarPanelView: View {
             list(set, items)
             footer(set)
         }
-        // Thicker than the small pill: this one is for reading, whatever is behind it.
-        .background(Color(nsColor: .windowBackgroundColor).opacity(0.6))
-        .background(SystemGlass())
+        .foregroundStyle(DS.text, DS.secondary)
+        .background(PanelBackground())
         .clipShape(shape)
-        .overlay(shape.stroke(Color.white.opacity(scheme == .dark ? 0.16 : 0.45), lineWidth: 0.5))
+        .overlay(shape.stroke(DS.panelBorder, lineWidth: 1))
         .shadow(color: .black.opacity(scheme == .dark ? 0.45 : 0.18), radius: 18, y: 8)
         .padding(SidePanelController.margin)
         .environment(\.layoutDirection, .rightToLeft)
@@ -128,11 +127,11 @@ private struct SetPicker: View {
                 Button { withAnimation(DS.spring) { choose(s) } } label: {
                     Text(s.shortTitle)
                         .font(.system(size: 12, weight: s == selected ? .semibold : .regular))
-                        .foregroundStyle(s == selected ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
+                        .foregroundStyle(s == selected ? AnyShapeStyle(DS.onAccent) : AnyShapeStyle(.primary))
                         .frame(maxWidth: .infinity).padding(.vertical, 6)
                         .background {
                             if s == selected {
-                                Capsule().fill(Color.accentColor).matchedGeometryEffect(id: "pill", in: pill)
+                                Capsule().fill(DS.accent).matchedGeometryEffect(id: "pill", in: pill)
                             }
                         }
                         .contentShape(Capsule())
@@ -162,14 +161,14 @@ private struct DhikrCard: View {
         VStack(alignment: .leading, spacing: 9) {
             if done {
                 HStack(spacing: 9) {
-                    Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.accentColor)
+                    Image(systemName: "checkmark.circle.fill").foregroundStyle(DS.accent)
                     Text(dhikr.title.isEmpty ? dhikr.text : dhikr.title)
                         .font(dhikr.title.isEmpty ? DS.dhikrFont(13) : .system(size: 13))
                         .foregroundStyle(.secondary).lineLimit(1)
                 }
             } else {
                 if !dhikr.title.isEmpty {
-                    Text(dhikr.title).font(.system(size: 12, weight: .semibold)).foregroundStyle(Color.accentColor)
+                    Text(dhikr.title).font(.system(size: 12, weight: .semibold)).foregroundStyle(DS.accent)
                 }
                 Text(dhikr.text)
                     .font(DS.dhikrFont(textSize)).lineSpacing(textSize * 0.38)
@@ -194,7 +193,7 @@ private struct DhikrCard: View {
         .overlay {
             if isCurrent {
                 RoundedRectangle(cornerRadius: DS.moduleRadius, style: .continuous)
-                    .strokeBorder(Color.accentColor.opacity(0.7), lineWidth: 1.5)
+                    .strokeBorder(DS.accent.opacity(0.7), lineWidth: 1.5)
             }
         }
         .contentShape(Rectangle())
@@ -218,10 +217,10 @@ private struct DhikrCard: View {
     private var counter: some View {
         Text("\u{200F}×\(ArabicDates.digits(remaining))")
             .font(.system(size: 14, weight: .semibold)).monospacedDigit()
-            .foregroundStyle(isCurrent ? AnyShapeStyle(.white) : AnyShapeStyle(Color.accentColor))
+            .foregroundStyle(isCurrent ? DS.onAccent : DS.accent)
             .contentTransition(.numericText())
             .frame(minWidth: 26)
             .padding(.vertical, 6).padding(.horizontal, 12)
-            .background(Color.accentColor.opacity(isCurrent ? 1 : 0.15), in: Capsule())
+            .background(DS.accent.opacity(isCurrent ? 1 : 0.15), in: Capsule())
     }
 }

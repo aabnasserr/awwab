@@ -141,6 +141,7 @@ private struct AdhanSettings: View {
     @AppStorage("adhanVolume") private var adhanVolume = 0.9
     @AppStorage("builtInSpeakers") private var builtInSpeakers = true
     @AppStorage("minutesBeforeAdhan") private var minutesBeforeAdhan = 0
+    @AppStorage("reminderMinutes") private var reminderMinutes = ScheduleSettings.defaultReminderMinutes
 
     var body: some View {
         Form {
@@ -164,10 +165,19 @@ private struct AdhanSettings: View {
                 }
                 Slider(value: $adhanVolume, in: 0.1...1) { Text("الصوت") }
                 Toggle("على سماعات الجهاز دايمًا (حتى لو الهيدفون متوصّل)", isOn: $builtInSpeakers)
+                LabeledContent("تتأكد إن الصوت واصل") { Button("جرّب الصوت") { model.playChime() } }
                 Picker("تنبيه صامت قبل الأذان", selection: $minutesBeforeAdhan) {
                     Text("من غير").tag(0)
                     ForEach([5, 10, 15, 20], id: \.self) { Text(ArabicDates.duration(minutes: $0)).tag($0) }
                 }
+            }
+            Section("لو لسه ما صلّيتش") {
+                Picker("فكّرني قبل ما الوقت يخلص بـ", selection: $reminderMinutes) {
+                    Text("من غير تذكير").tag(0)
+                    ForEach([5, 8, 10, 15, 20], id: \.self) { Text(ArabicDates.duration(minutes: $0)).tag($0) }
+                }
+                Text("قبل الأذان اللي بعده (والفجر قبل الشروق)، لو الصلاة لسه مش متعلّم عليها. علّم عليها من التذكير نفسه، أو من مواعيد اليوم فوق، أو من أيقونة أوّاب في شريط القوائم.")
+                    .font(.footnote).foregroundStyle(.secondary)
             }
         }
         .onDisappear { model.stopListening() }

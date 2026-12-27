@@ -61,7 +61,7 @@ final class OverlayWindowController {
         case .peek?:
             if atTopEdge || panel.frame.insetBy(dx: 48, dy: 0).contains(p) {
                 lastInside = Date()
-            } else if Date().timeIntervalSince(lastInside) > 1 {
+            } else if Date() > max(lastInside.addingTimeInterval(1), model.holdPeekUntil) {
                 model.endPeek()
             }
         default:

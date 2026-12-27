@@ -6,11 +6,21 @@ import SwiftUI
 enum OverlayState: Equatable {
     case adhan(Prayer, adhan: Date, iqama: Date)
     case iqama(Prayer, adhan: Date, iqama: Date)
-    case adhkar(AdhkarSet, shownAt: Date)
+    /// `after` is the prayer they follow, so it can be marked as prayed.
+    case adhkar(AdhkarSet, shownAt: Date, after: PrayerTime? = nil)
+    /// The prayer's time ends at `until` and it isn't marked as prayed.
+    case reminder(PrayerTime, until: Date, ends: String)
     /// The optional heads-up some minutes before the adhan.
     case upcoming(Prayer, adhan: Date)
     /// Mouse pushed to the top edge: next prayer and today's times.
     case peek
+}
+
+/// A prayer on a certain day.
+struct PrayerTime: Equatable {
+    let prayer: Prayer
+    let adhan: Date
+    var name: String { prayer.arabicName(on: adhan) }
 }
 
 @MainActor
@@ -36,6 +46,9 @@ final class AppModel: ObservableObject {
     @AppStorage("hijriOffset") var hijriOffset = 0
     /// Adhan and iqama always come out of the Mac's own speakers, not headphones.
     @AppStorage("builtInSpeakers") var builtInSpeakers = true
+    @AppStorage("reminderMinutes") var reminderMinutes = ScheduleSettings.defaultReminderMinutes
+    /// A peek opened by starting the app again stays at least until then.
+    private(set) var holdPeekUntil = Date.distantPast
 
     private let adhanPlayer = AdhanPlayer()
     private let pauser = MediaPauser()
@@ -83,6 +96,7 @@ final class AppModel: ObservableObject {
             if let minutes = UserDefaults.standard.object(forKey: "iqama.\(p.rawValue)") as? Int { s.iqamaDelay[p] = minutes }
         }
         s.minutesBeforeAdhan = UserDefaults.standard.integer(forKey: "minutesBeforeAdhan")
+        s.reminderMinutes = reminderMinutes
         return s
     }
 
@@ -129,11 +143,11 @@ final class AppModel: ObservableObject {
         if !CommandLine.arguments.contains("--demo") { library.prepare() }
         while let next = schedule.nextEvent(after: handledThrough), next.date <= now {
             handledThrough = next.date
-            fire(next.kind)
+            fire(next.kind, at: next.date)
         }
     }
 
-    func fire(_ kind: SalahEventKind) {
+    func fire(_ kind: SalahEventKind, at date: Date = Date()) {
         switch kind {
         case .adhan(let p):
             let adhan = todayTimes.time(of: p)
@@ -146,17 +160,50 @@ final class AppModel: ObservableObject {
             show(.iqama(p, adhan: adhan, iqama: iqama), for: max(0, iqama.timeIntervalSinceNow) + 30)
             playIqama()
         case .beforeAdhan(let p):
+            // The reminder already counts down to this adhan.
+            if case .reminder = overlay { break }
             show(.upcoming(p, adhan: schedule.nextAdhan(after: now)?.1 ?? todayTimes.time(of: p)), for: 30)
         // Adhkar are a short reminder, not the whole set.
-        case .afterPrayerAdhkar:
+        case .afterPrayerAdhkar(let p):
             // Each prayer gets its own count, unless they are being read right now.
             if sidePanel != .afterPrayer { log.restart(.afterPrayer) }
-            show(.adhkar(.afterPrayer, shownAt: Date()), for: 60)
+            show(.adhkar(.afterPrayer, shownAt: Date(), after: PrayerTime(prayer: p, adhan: todayTimes.time(of: p))), for: 60)
+        case .prayerReminder(let p):
+            // Nothing gets in the way of the adhan or the iqama.
+            switch overlay {
+            case .adhan, .iqama: return
+            default: break
+            }
+            let target = schedule.reminderTarget(p, at: date)
+            if !log.prayed(p, adhan: target.adhan) { remind(p, target) }
         case .morningAdhkar:
             show(.adhkar(.morning, shownAt: Date()), for: 60)
         case .eveningAdhkar:
             show(.adhkar(.evening, shownAt: Date()), for: 60)
         }
+    }
+
+    private func remind(_ p: Prayer, _ target: (adhan: Date, until: Date, ends: String)) {
+        show(.reminder(PrayerTime(prayer: p, adhan: target.adhan), until: target.until, ends: target.ends),
+             for: max(30, target.until.timeIntervalSinceNow))
+        playChime()
+    }
+
+    /// Menu → تجربة: the reminder for the last prayer, prayed or not.
+    func tryReminder() {
+        let p = Prayer.allCases.last { todayTimes.time(of: $0) <= now } ?? .isha
+        remind(p, schedule.reminderTarget(p, at: Date()))
+        scheduleHide(after: 40)
+    }
+
+    func playChime() {
+        listeningTo = nil
+        adhanPlayer.playChime(volume: Float(adhanVolume), builtInSpeakers: builtInSpeakers)
+    }
+
+    func markPrayed(_ t: PrayerTime) {
+        withAnimation(DS.spring) { log.markPrayed(t.prayer, adhan: t.adhan) }
+        if case .reminder(t, _, _) = overlay { dismissOverlay() }
     }
 
     private func playAdhan(for prayer: Prayer) {
@@ -227,6 +274,12 @@ final class AppModel: ObservableObject {
         guard overlay == nil else { return }
         now = Date()
         withAnimation(DS.spring) { overlay = .peek }
+    }
+
+    /// Opening the app while it runs shows the panel for a while.
+    func showFromOutside() {
+        holdPeekUntil = Date().addingTimeInterval(8)
+        beginPeek()
     }
 
     func endPeek() {

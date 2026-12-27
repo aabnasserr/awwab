@@ -6,7 +6,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-VERSION=3.0.0
+VERSION=3.1.0
 if [[ "${1:-}" == --dmg ]]; then TARGETS=(arm64-apple-macosx14.0 x86_64-apple-macosx14.0)
 else TARGETS=("$(uname -m)-apple-macosx14.0"); fi
 

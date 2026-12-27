@@ -8,6 +8,8 @@ public enum SalahEventKind: Equatable, Sendable {
     case afterPrayerAdhkar(Prayer)
     case morningAdhkar
     case eveningAdhkar
+    /// The prayer's time is about to run out.
+    case prayerReminder(Prayer)
 }
 
 public struct SalahEvent: Equatable, Sendable {
@@ -30,6 +32,10 @@ public struct ScheduleSettings: Codable, Equatable, Sendable {
     public var eveningAfterMaghrib = 45
     /// A silent heads-up this long before each adhan; 0 turns it off.
     public var minutesBeforeAdhan = 0
+    /// A reminder this long before a prayer's time runs out, for a prayer not marked as prayed;
+    /// 0 turns it off.
+    public static let defaultReminderMinutes = 8
+    public var reminderMinutes = ScheduleSettings.defaultReminderMinutes
 
     public init() {}
 }
@@ -59,6 +65,14 @@ public struct SalahSchedule: Sendable {
             events.append(SalahEvent(kind: .iqama(p), date: min(alert, iqama)))
             events.append(SalahEvent(kind: .afterPrayerAdhkar(p), date: plus(adhan, settings.adhkarDelay)))
         }
+        if settings.reminderMinutes > 0 {
+            // Fajr ends at sunrise and Isha at the next Fajr (so this day's Fajr carries the reminder
+            // for last night's Isha); the others end at the next adhan.
+            let ends: [(Prayer, Date)] = [(.isha, t.fajr), (.fajr, t.sunrise), (.dhuhr, t.asr), (.asr, t.maghrib), (.maghrib, t.isha)]
+            for (p, end) in ends {
+                events.append(SalahEvent(kind: .prayerReminder(p), date: plus(end, -settings.reminderMinutes)))
+            }
+        }
         events.append(SalahEvent(kind: .morningAdhkar, date: plus(t.fajr, settings.morningAfterFajr)))
         events.append(SalahEvent(kind: .eveningAdhkar, date: plus(t.maghrib, settings.eveningAfterMaghrib)))
         return events.sorted { $0.date < $1.date }
@@ -79,6 +93,22 @@ public struct SalahSchedule: Sendable {
             if adhan <= now, now < iqama { return (p, adhan, iqama) }
         }
         return nil
+    }
+
+    /// What a reminder at `date` is about: the adhan it belongs to, when that prayer's time ends and
+    /// what ends it ("الشروق" or the next adhan).
+    public func reminderTarget(_ p: Prayer, at date: Date) -> (adhan: Date, until: Date, ends: String) {
+        let today = calculator.times(for: date).time(of: p)
+        let adhan = today <= date ? today : calculator.times(for: date.addingTimeInterval(-86400)).time(of: p)
+        let until = date.addingTimeInterval(Double(settings.reminderMinutes) * 60)
+        let ends = switch p {
+        case .fajr: "الشروق"
+        case .dhuhr: "أذان العصر"
+        case .asr: "أذان المغرب"
+        case .maghrib: "أذان العشاء"
+        case .isha: "أذان الفجر"
+        }
+        return (adhan, until, ends)
     }
 
     /// Next adhan after `now` (for the menu-bar countdown).

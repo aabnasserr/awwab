@@ -8,7 +8,7 @@ struct AwwabApp: App {
 
     var body: some Scene {
         MenuBarExtra {
-            MenuContent().environmentObject(delegate.model)
+            MenuContent().environmentObject(delegate.model).environmentObject(delegate.model.log)
         } label: {
             MenuLabel().environmentObject(delegate.model)
         }
@@ -40,6 +40,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 model.preview(previewStates()[name] ?? .peek)
             }
         }
+    }
+}
+
+extension AppDelegate {
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        model.showFromOutside()
+        return false
     }
 }
 
@@ -78,6 +85,7 @@ enum MenuBarStyle: String, CaseIterable {
 /// Native menu: today's times and test actions.
 private struct MenuContent: View {
     @EnvironmentObject var model: AppModel
+    @EnvironmentObject var log: DailyLog
 
     var body: some View {
         let now = model.now
@@ -91,6 +99,16 @@ private struct MenuContent: View {
                 Button(set.title) { model.openAdhkar(set) }
             }
         }
+        let due = Prayer.allCases.filter { t.time(of: $0) <= now }
+        if !due.isEmpty {
+            Menu("\u{200F}صلّيت (\(ArabicDates.digits(due.filter(log.prayed).count)) من \(ArabicDates.digits(due.count)))") {
+                ForEach(due, id: \.self) { p in
+                    Toggle(p.arabicName(on: now), isOn: Binding(get: { log.prayed(p) }, set: { done in
+                        if done { model.markPrayed(PrayerTime(prayer: p, adhan: t.time(of: p))) } else { log.togglePrayed(p) }
+                    }))
+                }
+            }
+        }
         Divider()
         ForEach(Prayer.allCases, id: \.self) { p in
             Text("\(p.arabicName(on: now))  \(ArabicDates.time(t.time(of: p)))")
@@ -102,6 +120,7 @@ private struct MenuContent: View {
                 Button("أذان \(p.arabicName)") { model.fire(.adhan(p)) }
             }
             Button("الإقامة") { model.fire(.iqama(.dhuhr)) }
+            Button("تذكير «لسه ما صلّيتش»") { model.tryReminder() }
             Button("أذكار بعد الصلاة") { model.fire(.afterPrayerAdhkar(.dhuhr)) }
             Button("أذكار الصباح") { model.fire(.morningAdhkar) }
             Button("أذكار المساء") { model.fire(.eveningAdhkar) }
@@ -122,7 +141,8 @@ extension AppDelegate {
             "upcoming": .upcoming(p, adhan: adhan),
             "adhan": .adhan(p, adhan: adhan, iqama: iqama),
             "iqama": .iqama(p, adhan: adhan, iqama: now.addingTimeInterval(118)),
-            "adhkar-after": .adhkar(.afterPrayer, shownAt: now),
+            "reminder": .reminder(PrayerTime(prayer: .dhuhr, adhan: model.todayTimes.dhuhr), until: now.addingTimeInterval(472), ends: "أذان العصر"),
+            "adhkar-after": .adhkar(.afterPrayer, shownAt: now, after: PrayerTime(prayer: .dhuhr, adhan: model.todayTimes.dhuhr)),
             "adhkar-morning": .adhkar(.morning, shownAt: now),
             "adhkar-evening": .adhkar(.evening, shownAt: now),
         ]

@@ -16,10 +16,13 @@
 
 - **الأذان** في وقته من فوق الشاشة، وبيقف بعد الشهادتين (أو كامل لو تحب). ٩ مؤذنين تختار منهم، أو ملف من عندك.
 - **الإقامة** بصوتها وعدّاد قبلها بـ ٥ دقايق، وكل صلاة ليها مدتها.
+- **تذكير** قبل ما وقت الصلاة يخلص بـ ٨ دقايق لو لسه ما علّمتش إنك صلّيت. تقدر تغيّر المدة أو تقفله.
 - **المواعيد** تلقائية حسب مكانك وطريقة حساب بلدك، أو تعدّلها بنفسك عشان تطابق مسجدك.
 - **الأذكار**: الصباح والمساء وبعد الصلاة والنوم في لوحة من جنب الشاشة، بعدّاد ومصدر تحت كل ذكر. بتفتح بـ `⌃⌥A` على الماك و`Ctrl+Alt+A` على الويندوز.
 - التاريخ الهجري، والقبلة، وأيام الصيام.
-- ودّي الماوس لأعلى نص الشاشة عشان تشوف مواعيد اليوم.
+- ودّي الماوس لأعلى نص الشاشة عشان تشوف مواعيد اليوم، واضغط على الصلاة عشان تعلّم إنك صلّيتها.
+
+<p align="center"><img src="docs/reminder.png" width="560" alt="تذكير: لسه ما صلّيتش الظهر؟"></p>
 
 <p align="center"><img src="docs/adhkar.png" height="520" alt="لوحة أذكار الصباح"> <img src="docs/settings.png" height="520" alt="اختيار المؤذن من الإعدادات"></p>
 
@@ -47,7 +50,7 @@
 
 ## English
 
-Awwab (أوّاب, "one who keeps returning to God") shows prayer times, plays the adhan and iqama, and keeps the daily adhkar one shortcut away. The interface is in Arabic. It stays hidden until it is time, or until you push the pointer to the top-center of the screen.
+Awwab (أوّاب, "one who keeps returning to God") shows prayer times, plays the adhan and iqama, reminds you before a prayer's time runs out, and keeps the daily adhkar one shortcut away. The interface is in Arabic. It stays hidden until it is time, or until you push the pointer to the top-center of the screen.
 
 The apps are not code-signed. On macOS allow it under System Settings → Privacy & Security → **Open Anyway**; on Windows choose **More info → Run anyway**.
 
